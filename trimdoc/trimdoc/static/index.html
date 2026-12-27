@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrimDoc</title>
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #fffdf9; --ink: #2b2620; --muted: #7a7064;
+    --line: #e4ddd2; --accent: #a4502a; --accent-ink: #fff; --page: #fff;
+    --err: #b3261e; --ok: #2e6b3a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1a17; --card: #26231f; --ink: #ede6dc; --muted: #a39887;
+      --line: #3a352e; --accent: #e08a5c; --accent-ink: #1c1a17; --page: #f4efe7;
+      --err: #f2867c; --ok: #8fd19e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 16px 64px; }
+  header h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; font-size: 2.2rem; margin: 0; }
+  header p { color: var(--muted); margin: 4px 0 28px; }
+  .grid { display: grid; grid-template-columns: 1fr 240px; gap: 20px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .drop {
+    border: 2px dashed var(--line); border-radius: 12px; padding: 34px 16px; text-align: center;
+    cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .drop strong { display: block; font-size: 1.05rem; }
+  .drop span { color: var(--muted); font-size: .9rem; }
+  .file-name { margin-top: 10px; font-weight: 600; word-break: break-all; }
+  label { display: block; font-weight: 600; font-size: .9rem; margin: 18px 0 6px; }
+  select, input[type=number] {
+    width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); font: inherit;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row label { margin-top: 12px; }
+  .hint { color: var(--muted); font-size: .82rem; margin-top: 4px; }
+  button {
+    margin-top: 24px; width: 100%; padding: 13px; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--accent-ink); font: 600 1rem system-ui, sans-serif; cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  .status { margin-top: 14px; min-height: 1.5em; font-size: .92rem; }
+  .status.err { color: var(--err); } .status.ok { color: var(--ok); }
+  .preview { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  .stage { width: 180px; height: 240px; display: flex; align-items: center; justify-content: center; }
+  .page {
+    background: var(--page); box-shadow: 0 4px 18px rgba(0,0,0,.18); border-radius: 2px;
+    position: relative; transition: width .25s, height .25s;
+  }
+  .text-area { position: absolute; border: 1px dashed #c9b9a6;
+    background: repeating-linear-gradient(#e8e0d4 0 2px, transparent 2px 7px); opacity: .8; }
+  .dims { color: var(--muted); font-size: .88rem; text-align: center; }
+  .warn { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 9px;
+    padding: 10px 12px; font-size: .88rem; margin-bottom: 16px; display: none; }
+  .warn a { color: var(--accent); }
+  footer { color: var(--muted); font-size: .82rem; text-align: center; margin-top: 28px; }
+  .quit { background: none; border: 1px solid var(--line); color: var(--muted); width: auto;
+    margin: 10px 0 0; padding: 6px 14px; font-size: .82rem; }
+  [hidden] { display: none !important; }
+  .report { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: .9rem; }
+  .report h3, .cover h2 { font-family: Georgia, serif; font-weight: 600; margin: 0 0 6px; }
+  .report h3 { font-size: 1rem; }
+  .report ul { margin: 6px 0 0; padding-left: 18px; }
+  .report .bad { color: var(--err); }
+  .report .good { color: var(--ok); }
+  .cover { margin-top: 20px; }
+  .cover h2 { font-size: 1.3rem; }
+  .cover > p { color: var(--muted); margin: 0 0 4px; font-size: .92rem; }
+  .cover-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 720px) { .cover-grid { grid-template-columns: 1fr; } }
+  .cover button { width: auto; padding: 10px 22px; margin-top: 16px; }
+  .wrap { display: flex; margin: 18px auto 8px; height: 150px; max-width: 100%; color: #5a4e40;
+    font: 600 .75rem system-ui, sans-serif; outline: 2px dashed #c9b9a6; outline-offset: 4px; }
+  .wrap div { background: var(--page); display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 0 0 1px #d8ccbb; overflow: hidden; }
+  .wrap .spine { background: #eadfce; writing-mode: vertical-rl; }
+  .cover-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-size: .92rem; }
+  .cover-out b { display: block; font-size: 1.15rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>TrimDoc</h1>
+    <p>Convert your manuscripts and set your book's trim size. Everything stays on your computer.</p>
+  </header>
+
+  <div class="warn" id="loWarn">
+    Some formats (PDF, ODT, EPUB output and .doc/.odt/.rtf/.md input) need the free
+    <a href="https://www.libreoffice.org/download/" target="_blank" rel="noopener">LibreOffice</a>.
+    PDF to Word and Word to Word work without it.
+  </div>
+
+  <div class="grid">
+    <form class="card" id="form">
+      <div class="drop" id="drop" tabindex="0">
+        <strong>Drop a file here</strong>
+        <span>or click to choose: PDF, Word, ODT, RTF, TXT, Markdown, HTML</span>
+        <div class="file-name" id="fileName"></div>
+      </div>
+      <input type="file" id="file" hidden>
+
+      <label for="format">Convert to</label>
+      <select id="format">
+        <option value="docx">Word (.docx)</option>
+        <option value="pdf">PDF</option>
+        <option value="odt">OpenDocument (.odt)</option>
+        <option value="epub">EPUB (ebook)</option>
+        <option value="txt">Plain text (.txt)</option>
+      </select>
+
+      <label for="trim">Trim size</label>
+      <select id="trim"></select>
+
+      <label for="platform">Make print-ready for</label>
+      <select id="platform">
+        <option value="">Nothing (just convert)</option>
+        <option value="kdp">Amazon KDP paperback</option>
+      </select>
+      <div id="paperBox" hidden>
+        <label for="paper">Paper</label>
+        <select id="paper"></select>
+        <div class="hint">TrimDoc counts your pages and sets the inside margin KDP requires.</div>
+      </div>
+
+      <div class="row" id="customRow" hidden>
+        <div><label for="width">Width (in)</label><input type="number" id="width" step="0.01" min="2" max="24" value="6"></div>
+        <div><label for="height">Height (in)</label><input type="number" id="height" step="0.01" min="2" max="24" value="9"></div>
+      </div>
+
+      <div class="row" id="marginRow">
+        <div><label for="margin">Margins (in)</label><input type="number" id="margin" step="0.05" min="0" value="0.75"></div>
+        <div><label for="gutter">Gutter (in)</label><input type="number" id="gutter" step="0.05" min="0" value="0"></div>
+      </div>
+      <div class="hint" id="marginHint">Gutter adds extra space on the spine side for printed books.</div>
+
+      <button type="submit" id="go" disabled>Convert</button>
+      <div class="status" id="status" role="status"></div>
+      <div class="report" id="report" hidden></div>
+    </form>
+
+    <aside class="card preview">
+      <div class="stage"><div class="page" id="page"><div class="text-area" id="textArea"></div></div></div>
+      <div class="dims" id="dims"></div>
+    </aside>
+  </div>
+
+  <section class="card cover">
+    <h2>Cover size calculator</h2>
+    <p>Get the exact full-cover size (back, spine and front, with bleed) for a KDP paperback.</p>
+    <div class="cover-grid">
+      <div><label for="cTrim">Trim size</label><select id="cTrim"></select></div>
+      <div><label for="cPages">Page count</label><input type="number" id="cPages" min="1" value="300"></div>
+      <div><label for="cPaper">Paper</label><select id="cPaper"></select></div>
+    </div>
+    <button type="button" id="cGo">Calculate</button>
+    <div id="cOut" hidden></div>
+  </section>
+
+  <footer><div id="footer">TrimDoc</div><button class="quit" id="quit" type="button">Quit TrimDoc</button></footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let info = null, file = null;
+
+async function load() {
+  info = await (await fetch("/api/info")).json();
+  $("footer").textContent = `TrimDoc v${info.version} · runs offline on your computer`;
+  if (!info.libreoffice) $("loWarn").style.display = "block";
+  for (const t of info.trim_sizes) {
+    $("trim").add(new Option(t.label, t.id));
+    if (t.size) $("cTrim").add(new Option(t.label, t.id));
+  }
+  for (const p of info.papers) { $("paper").add(new Option(p.label, p.id)); $("cPaper").add(new Option(p.label, p.id)); }
+  $("trim").value = $("cTrim").value = "6x9";
+  update();
+}
+
+function currentSize() {
+  const t = $("trim").value;
+  if (t === "custom") return [+$("width").value || 0, +$("height").value || 0];
+  const found = info.trim_sizes.find(x => x.id === t);
+  return found && found.size;
+}
+
+function update() {
+  const trim = $("trim").value;
+  $("customRow").hidden = trim !== "custom";
+  $("marginRow").hidden = $("marginHint").hidden = trim === "original";
+  const size = currentSize();
+  const page = $("page"), ta = $("textArea");
+  if (!size || !size[0] || !size[1]) {
+    page.style.width = "150px"; page.style.height = "200px";
+    ta.style.inset = "12%";
+    $("dims").textContent = "Keeps your document's page size";
+  } else {
+    const [w, h] = size, scale = Math.min(170 / w, 230 / h);
+    page.style.width = w * scale + "px"; page.style.height = h * scale + "px";
+    const m = +$("margin").value || 0, g = +$("gutter").value || 0;
+    ta.style.inset = `${m * scale}px ${m * scale}px ${m * scale}px ${(m + g) * scale}px`;
+    $("dims").textContent = `${w}" × ${h}" (${(w * 25.4).toFixed(0)} × ${(h * 25.4).toFixed(0)} mm)`;
+  }
+  $("paperBox").hidden = $("platform").value !== "kdp";
+  checkReady();
+}
+
+function checkReady() {
+  let msg = "";
+  if ($("platform").value && $("trim").value === "original") msg = "Pick a trim size for a print-ready book.";
+  else if (file && info) {
+    const ext = "." + file.name.split(".").pop().toLowerCase();
+    const fmt = $("format").value;
+    if (!info.inputs.includes(ext)) msg = `Sorry, ${ext} files aren't supported yet.`;
+    else if (!info.libreoffice && (info.libreoffice_inputs.includes(ext) || info.libreoffice_outputs.includes(fmt)
+             || $("platform").value))
+      msg = "This combination needs LibreOffice installed (see the note above).";
+  }
+  setStatus(msg, msg ? "err" : "");
+  $("go").disabled = !file || !!msg;
+}
+
+function setStatus(text, kind = "") { $("status").textContent = text; $("status").className = "status " + kind; }
+
+function pick(f) { file = f; $("fileName").textContent = f ? f.name : ""; checkReady(); }
+
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
+$("file").onchange = e => pick(e.target.files[0]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); pick(e.dataTransfer.files[0]); };
+for (const id of ["trim", "width", "height", "margin", "gutter", "platform"]) $(id).oninput = update;
+$("format").onchange = checkReady;
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const body = new FormData();
+  body.append("file", file);
+  for (const id of ["format", "trim", "width", "height", "margin", "gutter", "platform", "paper"]) body.append(id, $(id).value);
+  $("go").disabled = true;
+  $("report").hidden = true;
+  setStatus("Converting… big PDFs can take a minute.");
+  try {
+    const res = await fetch("/api/convert", { method: "POST", body });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Conversion failed.");
+    const report = res.headers.get("X-TrimDoc-Report");
+    if (report) showReport(JSON.parse(report));
+    const blob = await res.blob();
+    const name = file.name.replace(/\.[^.]+$/, "") + "." + $("format").value;
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    setStatus(`Done! Saved ${name} to your downloads.`, "ok");
+  } catch (err) {
+    setStatus(err.message, "err");
+  } finally {
+    $("go").disabled = false;
+  }
+};
+
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const inch = n => `${n}"`;
+
+function showReport(r) {
+  const problems = r.problems.length
+    ? `<p class="bad">Fix these before uploading to KDP:</p><ul>${r.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>`
+    : `<p class="good">✓ Meets KDP's interior rules.</p>`;
+  $("report").innerHTML = `<h3>KDP check</h3>
+    <div>About <b>${r.pages}</b> pages · inside margin <b>${inch(r.inside_margin)}</b> (gutter ${inch(r.gutter)})</div>
+    <div>Cover: <b>${inch(r.cover.width)} × ${inch(r.cover.height)}</b>, spine ${inch(r.cover.spine)}</div>
+    ${problems}
+    <div class="hint">Page count comes from LibreOffice, so Word may differ by a page or two.</div>`;
+  $("report").hidden = false;
+  $("cTrim").value = $("trim").value; $("cPages").value = r.pages; $("cPaper").value = $("paper").value;
+  showCover(r.cover, []);
+}
+
+function showCover(c, problems) {
+  const [w, h] = c.trim, scale = 150 / c.height;
+  const px = n => Math.max(n * scale, 3) + "px";
+  const spineNote = c.spine_text
+    ? `Room for spine text: ${inch(c.spine_text_width)} wide`
+    : `Too thin for spine text (KDP needs 79+ pages)`;
+  $("cOut").innerHTML = `
+    <div class="wrap" style="width:${px(c.width)}">
+      <div style="width:${px(c.bleed + w)}">Back</div>
+      <div class="spine" style="width:${px(c.spine)}">${c.spine >= 0.4 ? "Spine" : ""}</div>
+      <div style="width:${px(w + c.bleed)}">Front</div>
+    </div>
+    <div class="hint" style="text-align:center;margin-bottom:12px">Dashed line = bleed, trimmed off when printed</div>
+    <div class="cover-out">
+      <div>Full cover<b>${inch(c.width)} × ${inch(c.height)}</b></div>
+      <div>At 300 DPI<b>${Math.round(c.width * 300)} × ${Math.round(c.height * 300)} px</b></div>
+      <div>Spine width<b>${inch(c.spine)}</b></div>
+      <div>Bleed<b>${inch(c.bleed)} each edge</b></div>
+    </div>
+    <div class="hint">${spineNote}</div>
+    ${problems.length ? `<div class="report"><ul class="bad">${problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}`;
+  $("cOut").hidden = false;
+}
+
+$("cGo").onclick = async () => {
+  const body = new FormData();
+  body.append("trim", $("cTrim").value); body.append("pages", $("cPages").value); body.append("paper", $("cPaper").value);
+  const res = await fetch("/api/cover", { method: "POST", body });
+  const data = await res.json();
+  if (!res.ok) { $("cOut").innerHTML = `<p class="status err">${esc(data.error)}</p>`; $("cOut").hidden = false; return; }
+  showCover(data, data.problems);
+};
+
+$("quit").onclick = async () => {
+  await fetch("/api/quit", { method: "POST" }).catch(() => {});
+  document.body.innerHTML = '<main><header><h1>TrimDoc</h1><p>TrimDoc has closed. You can close this tab.</p></header></main>';
+};
+
+load();
+</script>
+</body>
+</html>

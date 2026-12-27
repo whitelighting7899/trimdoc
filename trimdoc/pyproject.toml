@@ -1,0 +1,27 @@
+[project]
+name = "trimdoc"
+version = "0.1.0"
+description = "Convert documents between formats and set book trim sizes, all on your own computer."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.10"
+dependencies = [
+    "flask>=3.0",
+    "pdf2docx>=0.5.8",
+    "python-docx>=1.1",
+    "markdown>=3.5",
+]
+
+[project.urls]
+Homepage = "https://github.com/whitelighting7899/trimdoc"
+Issues = "https://github.com/whitelighting7899/trimdoc/issues"
+
+[project.scripts]
+trimdoc = "trimdoc.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
